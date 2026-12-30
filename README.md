@@ -100,3 +100,7 @@ python -m unittest tests.test_core.LiveTests -v
 - 站点若启用 Cloudflare 人机验证/登录验证码，纯 HTTP 登录可能需要人工处理；当前实测流程无验证码。
 - 站点若调整 Server Action 名称、登录字段或签到语义，需要同步更新 `core.py` 的解析逻辑。
 - 插件不执行“翻倍/高风险签到”，也不补签往日。
+
+## License
+
+本项目采用 [MIT License](LICENSE) 开源。
