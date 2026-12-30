@@ -3,7 +3,7 @@
 MoviePilot V3 插件：自动登录 [RE0](https://re0.me) 并完成每日普通签到。
 
 - 插件 ID：`Re0Signin`
-- 版本：`1.1.0`
+- 版本：`1.2.0`
 - 目录：`plugins.v3/re0signin/`
 - 依赖：仅使用 MoviePilot V3 宿主已有的 `httpx2`
 
@@ -16,6 +16,17 @@ MoviePilot V3 插件：自动登录 [RE0](https://re0.me) 并完成每日普通�
 - 插件内提供“使用 MoviePilot 代理”开关：开启时直接使用 MoviePilot 系统设置中配置好的全局代理，无需重复填写代理地址；关闭时强制直连。
 - 支持五段 Cron 定时、保存配置后立即执行一次、执行结果通知。
 - 插件详情页展示最近一次结果和最近 30 条执行记录；不记录账号密码。
+- 配置页采用引导卡、分区设置与开关卡片；详情页采用状态 Hero、指标卡、运行配置概览、状态徽章和历史记录表格，自动适配浅色、深色与透明主题。
+
+## 界面预览
+
+详情页：
+
+![RE0 每日签到详情页](../../docs/screenshots/re0-page-dark.png)
+
+配置页：
+
+![RE0 每日签到配置页](../../docs/screenshots/re0-config-dark.png)
 
 ## 验证情况
 

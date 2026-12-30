@@ -8,10 +8,10 @@ MoviePilot V3 插件合集。所有插件统一放在本仓库的 `plugins.v3/` 
 
 | 插件 ID | 名称 | 版本 | 简介 | 文档 |
 | --- | --- | --- | --- | --- |
-| `Re0Signin` | RE0 每日签到 | 1.1.0 | 自动登录 `https://re0.me` 完成每日普通签到 | [查看文档](plugins.v3/re0signin/README.md) |
-| `Dian115Signin` | 癫影每日签到 | 1.0.0 | 自动登录 `https://m.dian115.com` 完成每日普通签到 | [查看文档](plugins.v3/dian115signin/README.md) |
+| `Re0Signin` | RE0 每日签到 | 1.2.0 | 自动登录 `https://re0.me` 完成每日普通签到 | [查看文档](plugins.v3/re0signin/README.md) |
+| `Dian115Signin` | 癫影每日签到 | 1.1.0 | 自动登录 `https://m.dian115.com` 完成每日普通签到 | [查看文档](plugins.v3/dian115signin/README.md) |
 
-两个插件均面向 MoviePilot V3，除宿主已有的 `httpx2` 外没有额外 Python 依赖。
+两个插件均面向 MoviePilot V3，除宿主已有的 `httpx2` 外没有额外 Python 依赖。配置页与详情页使用 Vuetify JSON 搭配主题化样式实现，自动适配浅色、深色与透明主题，界面预览见各插件文档。
 
 ## 仓库结构
 
@@ -22,16 +22,21 @@ MoviePilot-Plugins-V3/
 ├── LICENSE                      # MIT + No Capture License (MITNC-1.1)
 ├── tests/
 │   ├── test_core.py             # RE0 协议离线测试与可选在线测试
-│   └── test_dian115.py          # 癫影协议离线测试与可选在线测试
+│   ├── test_dian115.py          # 癫影协议离线测试与可选在线测试
+│   └── test_ui.py               # 两个插件 UI Schema、字段与脱敏测试
+├── docs/
+│   └── screenshots/             # 插件配置页与详情页界面预览
 └── plugins.v3/
     ├── re0signin/
     │   ├── README.md            # RE0 插件文档
     │   ├── __init__.py          # MoviePilot 插件入口
-    │   └── core.py              # RE0 登录与签到协议核心
+    │   ├── core.py              # RE0 登录与签到协议核心
+    │   └── ui.py                # Vuetify JSON 界面构件与主题样式
     └── dian115signin/
         ├── README.md            # 癫影插件文档
         ├── __init__.py          # MoviePilot 插件入口
-        └── core.py              # 癫影登录与签到协议核心
+        ├── core.py              # 癫影登录与签到协议核心
+        └── ui.py                # Vuetify JSON 界面构件与主题样式
 ```
 
 ## 安装

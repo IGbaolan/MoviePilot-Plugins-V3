@@ -13,6 +13,7 @@ from app.sdk.config import settings
 from app.sdk.logging import logger
 from app.sdk.plugin import _PluginBase
 
+from . import ui
 from .core import Dian115Client, Dian115Error
 
 DEFAULT_CRON = "10 8 * * *"
@@ -23,6 +24,36 @@ _STATUS_LABELS = {
     "already": "今日已签到",
     "failed": "签到失败",
 }
+_STATUS_META = {
+    "signed": {
+        "label": "签到成功",
+        "color": "success",
+        "icon": "mdi-check-decagram-outline",
+        "title": "今日签到成功",
+        "level": "success",
+    },
+    "already": {
+        "label": "今日已签到",
+        "color": "info",
+        "icon": "mdi-calendar-check-outline",
+        "title": "今天已经签到过了",
+        "level": "already",
+    },
+    "failed": {
+        "label": "签到失败",
+        "color": "error",
+        "icon": "mdi-alert-circle-outline",
+        "title": "上次签到失败",
+        "level": "failed",
+    },
+    "": {
+        "label": "等待首次签到",
+        "color": "primary",
+        "icon": "mdi-clock-outline",
+        "title": "等待首次签到",
+        "level": "idle",
+    },
+}
 
 
 class Dian115Signin(_PluginBase):
@@ -31,7 +62,7 @@ class Dian115Signin(_PluginBase):
     plugin_name = "癫影每日签到"
     plugin_desc = "自动登录癫影（m.dian115.com）完成每日签到，支持代理、定时计划、立即执行与结果通知。"
     plugin_icon = "https://m.dian115.com/icons/madreel-192.png"
-    plugin_version = "1.0.0"
+    plugin_version = "1.1.0"
     plugin_author = "IGbaolan"
     author_url = "https://github.com/IGbaolan"
     plugin_config_prefix = "dian115signin_"
@@ -115,113 +146,225 @@ class Dian115Signin(_PluginBase):
     def get_form(self) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """返回 Vuetify JSON 配置表单和默认配置。"""
         return [
+            ui.style_tag(ui.FORM_CSS),
             {
                 "component": "VForm",
                 "content": [
                     {
-                        "component": "VRow",
+                        "component": "div",
+                        "props": {"class": "signin-form"},
                         "content": [
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 3},
-                                "content": [
+                            ui.form_hero(
+                                "癫影每日签到",
+                                "登录癫影网页端，自动完成浏览器校验与普通签到；所有配置仅保存在 MoviePilot 中。",
+                                "mdi-calendar-check-outline",
+                                chips=[
+                                    ui.chip("普通签到", color="success", icon="mdi-check-decagram-outline"),
+                                    ui.chip("P-256 请求签名", color="info", icon="mdi-shield-key-outline"),
+                                    ui.chip("无需 OpenAPI Key", color="primary", icon="mdi-key-outline"),
+                                ],
+                            ),
+                            ui.form_section(
+                                "mdi-tune-variant",
+                                "基础设置",
+                                "决定插件是否运行、是否发送通知以及网络访问方式。",
+                                [
                                     {
-                                        "component": "VSwitch",
-                                        "props": {"model": "enabled", "label": "启用插件"},
+                                        "component": "VRow",
+                                        "content": [
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    ui.switch_tile(
+                                                        "enabled",
+                                                        "启用插件",
+                                                        "保存后按下方 Cron 注册每日签到任务。",
+                                                        "mdi-power",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    ui.switch_tile(
+                                                        "notify",
+                                                        "结果通知",
+                                                        "通过 MoviePilot 通知渠道发送签到结果。",
+                                                        "mdi-bell-ring-outline",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    ui.switch_tile(
+                                                        "use_proxy",
+                                                        "使用系统代理",
+                                                        "读取 MoviePilot 全局代理；关闭后强制直连。",
+                                                        "mdi-web",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    ui.switch_tile(
+                                                        "onlyonce",
+                                                        "保存后立即执行",
+                                                        "延迟约 3 秒执行一次，随后自动复位。",
+                                                        "mdi-flash-outline",
+                                                    )
+                                                ],
+                                            },
+                                        ],
                                     }
                                 ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 3},
-                                "content": [
+                            ),
+                            ui.form_section(
+                                "mdi-account-key-outline",
+                                "账号凭据",
+                                "用于每次执行时重新登录，不会写入执行记录。",
+                                [
                                     {
-                                        "component": "VSwitch",
-                                        "props": {"model": "notify", "label": "发送执行结果通知"},
+                                        "component": "VRow",
+                                        "content": [
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    {
+                                                        "component": "VTextField",
+                                                        "props": {
+                                                            "model": "email",
+                                                            "label": "癫影账号（邮箱）",
+                                                            "placeholder": "name@example.com",
+                                                            "variant": "outlined",
+                                                            "density": "comfortable",
+                                                            "rounded": "lg",
+                                                            "prepend-inner-icon": "mdi-email-outline",
+                                                            "autocomplete": "off",
+                                                            "clearable": True,
+                                                            "hint": "即登录癫影网页端使用的邮箱账号。",
+                                                            "persistent-hint": True,
+                                                        },
+                                                    }
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "md": 6, "class": "pa-1"},
+                                                "content": [
+                                                    {
+                                                        "component": "VTextField",
+                                                        "props": {
+                                                            "model": "password",
+                                                            "label": "癫影密码",
+                                                            "type": "password",
+                                                            "variant": "outlined",
+                                                            "density": "comfortable",
+                                                            "rounded": "lg",
+                                                            "prepend-inner-icon": "mdi-lock-outline",
+                                                            "autocomplete": "off",
+                                                            "hint": "仅保存在 MoviePilot 插件配置中，用于每次重新登录。",
+                                                            "persistent-hint": True,
+                                                        },
+                                                    }
+                                                ],
+                                            },
+                                        ],
                                     }
                                 ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 3},
-                                "content": [
+                            ),
+                            ui.form_section(
+                                "mdi-clock-outline",
+                                "执行计划",
+                                "按 MoviePilot 主机时区运行每日签到。",
+                                [
                                     {
-                                        "component": "VSwitch",
-                                        "props": {
-                                            "model": "use_proxy",
-                                            "label": "使用 MoviePilot 代理",
-                                            "hint": "开启后使用 MoviePilot 系统设置中配置的代理；关闭则直连。",
-                                            "persistent-hint": True,
-                                        },
-                                    }
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 3},
-                                "content": [
-                                    {
-                                        "component": "VSwitch",
-                                        "props": {"model": "onlyonce", "label": "保存后立即执行一次"},
-                                    }
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {
-                                        "component": "VTextField",
-                                        "props": {
-                                            "model": "email",
-                                            "label": "癫影账号（邮箱）",
-                                            "placeholder": "name@example.com",
-                                            "autocomplete": "off",
-                                            "clearable": True,
-                                        },
-                                    }
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {
-                                        "component": "VTextField",
-                                        "props": {
-                                            "model": "password",
-                                            "label": "癫影密码",
-                                            "type": "password",
-                                            "autocomplete": "off",
-                                        },
-                                    }
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {
-                                        "component": "VTextField",
+                                        "component": "VCronField",
                                         "props": {
                                             "model": "cron",
-                                            "label": "每日签到 Cron（五段）",
+                                            "label": "每日签到周期（Cron）",
                                             "placeholder": DEFAULT_CRON,
-                                            "hint": "默认每天 08:10；按 MoviePilot 主机时区执行。",
+                                            "variant": "outlined",
+                                            "density": "comfortable",
+                                            "rounded": "lg",
+                                            "prepend-inner-icon": "mdi-calendar-clock-outline",
+                                            "hint": f"默认每天 08:10；留空时使用 {DEFAULT_CRON}。",
                                             "persistent-hint": True,
                                         },
+                                    },
+                                    ui.form_note(
+                                        "癫影站点位于 Cloudflare 之后，建议在系统设置中配置可用代理，并保持“使用系统代理”开启。",
+                                        icon_name="mdi-shield-check-outline",
+                                    ),
+                                ],
+                            ),
+                            ui.form_section(
+                                "mdi-lightning-bolt-outline",
+                                "工作方式",
+                                "每次执行都会自动完成以下步骤，无需手工维护 Cookie。",
+                                [
+                                    {
+                                        "component": "VRow",
+                                        "content": [
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "sm": 6, "md": 3, "class": "pa-1"},
+                                                "content": [
+                                                    ui.feature_tile(
+                                                        "mdi-shield-check-outline",
+                                                        "浏览器 Proof",
+                                                        "自动获取 browser-challenge 证明，临近过期时重新获取。",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "sm": 6, "md": 3, "class": "pa-1"},
+                                                "content": [
+                                                    ui.feature_tile(
+                                                        "mdi-key-chain-variant",
+                                                        "P-256 请求签名",
+                                                        "内存中生成临时密钥，对每个受保护请求进行 ECDSA 签名。",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "sm": 6, "md": 3, "class": "pa-1"},
+                                                "content": [
+                                                    ui.feature_tile(
+                                                        "mdi-refresh",
+                                                        "自动重建会话",
+                                                        "proof 或签名会话失效时自动重建，并重试当前请求一次。",
+                                                    )
+                                                ],
+                                            },
+                                            {
+                                                "component": "VCol",
+                                                "props": {"cols": 12, "sm": 6, "md": 3, "class": "pa-1"},
+                                                "content": [
+                                                    ui.feature_tile(
+                                                        "mdi-check-decagram-outline",
+                                                        "普通签到",
+                                                        "调用站点的 normal 模式，不启用高风险翻倍。",
+                                                    )
+                                                ],
+                                            },
+                                        ],
                                     }
                                 ],
-                            },
+                            ),
+                            ui.form_note(
+                                "插件使用癫影网页端同一套登录与“每日签到”接口，无需填写 OpenAPI Key。每次执行会重新登录且不保存 Cookie；签到结果与最近 30 条记录保存在插件数据中。",
+                                icon_name="mdi-information-outline",
+                            ),
                         ],
-                    },
-                    {
-                        "component": "VAlert",
-                        "props": {
-                            "type": "info",
-                            "variant": "tonal",
-                            "text": "插件使用癫影网页端同一套登录与“每日签到”接口（普通模式），每次执行会自动完成浏览器 proof 与 P-256 请求签名，无需填写 OpenAPI Key。每次执行会重新登录，不保存 Cookie；签到结果与最近 30 条记录保存在插件数据中。开启“使用 MoviePilot 代理”时读取系统设置中的代理，无需在插件里重复填写。",
-                        },
                     },
                 ],
             }
@@ -236,67 +379,266 @@ class Dian115Signin(_PluginBase):
         }
 
     def get_page(self) -> List[Dict[str, Any]]:
-        """返回最近一次签到结果和近期执行记录页面。"""
+        """返回卡片式签到仪表盘与近期执行记录页面。"""
         latest = self.get_data("last_result")
         if not isinstance(latest, dict):
             latest = {}
         raw_history = self.get_data("history")
         history = [item for item in raw_history if isinstance(item, dict)] if isinstance(raw_history, list) else []
+        history = history[:HISTORY_LIMIT]
 
         status = str(latest.get("status") or "")
-        if status == "signed":
-            alert_type = "success"
-        elif status == "already":
-            alert_type = "info"
-        elif status == "failed":
-            alert_type = "error"
-        else:
-            alert_type = "info"
-        if latest:
-            summary = f"{latest.get('time', '')} · {_STATUS_LABELS.get(status, status)} · {latest.get('message', '')}"
-        else:
-            summary = "尚未执行过签到，可在配置中开启“保存后立即执行一次”。"
+        meta = _STATUS_META.get(status) or {
+            "label": status or "未知状态",
+            "color": "grey",
+            "icon": "mdi-help-circle-outline",
+            "title": status or "未知状态",
+            "level": "idle",
+        }
+        total = len(history)
+        signed_count = sum(1 for item in history if item.get("status") == "signed")
+        already_count = sum(1 for item in history if item.get("status") == "already")
+        failed_count = sum(1 for item in history if item.get("status") == "failed")
+        success_rate = round((signed_count + already_count) * 100 / total) if total else 0
 
+        balance = latest.get("balance")
+        if isinstance(balance, bool) or not isinstance(balance, int):
+            balance = None
+        streak = latest.get("streak")
+        if isinstance(streak, bool) or not isinstance(streak, int):
+            streak = None
+        delta = latest.get("points")
+        if status != "signed" or isinstance(delta, bool) or not isinstance(delta, int):
+            delta = None
+
+        latest_time = str(latest.get("time") or "")
+        if latest:
+            message = str(latest.get("message") or "暂无结果说明")
+        else:
+            message = "还没有执行记录，保存配置并开启“保存后立即执行”即可开始第一次签到。"
+        meta_items = [
+            ("mdi-clock-outline", f"计划：{self._cron or '未配置'}"),
+            (
+                "mdi-web" if self._use_proxy else "mdi-lan-connect",
+                "代理：MoviePilot 系统代理" if self._use_proxy else "代理：直连",
+            ),
+            ("mdi-history", f"记录：{total} 条"),
+        ]
+        if latest_time:
+            meta_items.append(("mdi-update", f"最近：{latest_time}"))
+
+        if delta is None:
+            delta_color = "info"
+            delta_icon = "mdi-star-four-points-outline"
+            delta_meta = "仅在实际签到时显示"
+        elif delta > 0:
+            delta_color = "success"
+            delta_icon = "mdi-trending-up"
+            delta_meta = "本次获得积分"
+        elif delta == 0:
+            delta_color = "warning"
+            delta_icon = "mdi-minus-circle-outline"
+            delta_meta = "本次为空签"
+        else:
+            delta_color = "error"
+            delta_icon = "mdi-trending-down"
+            delta_meta = "本次扣除积分"
+
+        if not total:
+            health_color = "info"
+        elif failed_count == 0:
+            health_color = "success"
+        elif success_rate >= 60:
+            health_color = "warning"
+        else:
+            health_color = "error"
+
+        stat_cards = [
+            ui.stat_card(
+                "当前积分余额",
+                str(balance) if balance is not None else "—",
+                "来自站点最近一次返回" if balance is not None else "尚无积分数据",
+                "mdi-wallet-outline",
+                "primary",
+            ),
+            ui.stat_card(
+                "连续签到",
+                f"{streak} 天" if streak is not None else "—",
+                "按站点规则计算" if streak is not None else "尚无连续签到数据",
+                "mdi-fire",
+                "warning" if streak else "info",
+            ),
+            ui.stat_card(
+                "本次积分变动",
+                self._format_delta(delta),
+                delta_meta,
+                delta_icon,
+                delta_color,
+            ),
+            ui.stat_card(
+                "执行健康度",
+                f"{success_rate}%",
+                f"成功 {signed_count} · 已签到 {already_count} · 失败 {failed_count}",
+                "mdi-heart-pulse",
+                health_color,
+            ),
+        ]
+        stats_row = {
+            "component": "VRow",
+            "content": [
+                {
+                    "component": "VCol",
+                    "props": {"cols": 6, "md": 3, "class": "pa-1"},
+                    "content": [card],
+                }
+                for card in stat_cards
+            ],
+        }
+
+        config_card = ui.section_card(
+            "mdi-tune-variant",
+            "运行配置",
+            "当前生效的插件参数与最近一次执行信息。",
+            [
+                ui.info_grid(
+                    [
+                        ("mdi-clock-outline", "定时计划", self._cron or "未配置"),
+                        (
+                            "mdi-web" if self._use_proxy else "mdi-lan-connect",
+                            "代理模式",
+                            "使用 MoviePilot 系统代理" if self._use_proxy else "直连（不使用代理）",
+                        ),
+                        ("mdi-bell-outline", "结果通知", "已开启" if self._notify else "未开启"),
+                        ("mdi-account-outline", "登录账号", self._mask_account(self._email)),
+                        ("mdi-calendar-check-outline", "签到模式", "普通模式（不翻倍）"),
+                        ("mdi-update", "最近执行", latest_time or "—"),
+                    ]
+                )
+            ],
+        )
+
+        rows = []
+        for item in history:
+            item_status = str(item.get("status") or "")
+            item_meta = _STATUS_META.get(item_status) or {
+                "label": item_status or "未知",
+                "color": "grey",
+                "icon": "mdi-help-circle-outline",
+            }
+            points = item.get("points")
+            if item_status != "signed" or isinstance(points, bool) or not isinstance(points, int):
+                points = None
+            point_class = "signin-table__num"
+            if points is not None and points > 0:
+                point_class += " text-success"
+            elif points is not None and points < 0:
+                point_class += " text-error"
+            else:
+                point_class += " text-medium-emphasis"
+            item_balance = item.get("balance")
+            if isinstance(item_balance, bool) or not isinstance(item_balance, int):
+                item_balance = None
+            rows.append(
+                [
+                    ui.td_text(str(item.get("time") or "—"), class_name="signin-table__time"),
+                    ui.td_content(
+                        [
+                            ui.chip(
+                                item_meta["label"],
+                                color=item_meta["color"],
+                                icon=item_meta["icon"],
+                                variant="tonal",
+                                size="x-small",
+                            )
+                        ]
+                    ),
+                    ui.td_text(str(item.get("message") or "—"), class_name="signin-table__message"),
+                    ui.td_text(self._format_delta(points), class_name=point_class),
+                    ui.td_text(
+                        str(item_balance) if item_balance is not None else "—",
+                        class_name="signin-table__num",
+                    ),
+                ]
+            )
+        history_body = (
+            [ui.history_table(["执行时间", "结果", "说明", "积分", "余额"], rows)]
+            if rows
+            else [
+                ui.empty_state(
+                    "mdi-history",
+                    "还没有执行记录",
+                    "开启“保存后立即执行一次”，或等待每天的定时任务自动运行。",
+                )
+            ]
+        )
+        history_card = ui.section_card(
+            "mdi-history",
+            "最近执行记录",
+            f"保留最近 {HISTORY_LIMIT} 条，共 {total} 条记录。",
+            history_body,
+            trailing=ui.chip(
+                f"{total} 条",
+                color="primary",
+                icon="mdi-database-outline",
+                variant="tonal",
+                size="x-small",
+            ),
+        )
+
+        hero = ui.hero(
+            "癫影 · 每日签到",
+            meta["title"],
+            message,
+            level=meta["level"],
+            icon_name=meta["icon"],
+            status=ui.chip(
+                meta["label"],
+                color=meta["color"],
+                icon=meta["icon"],
+                variant="tonal",
+                size="small",
+            ),
+            meta=meta_items,
+        )
         return [
+            ui.style_tag(ui.PAGE_CSS),
             {
-                "component": "VAlert",
-                "props": {"type": alert_type, "variant": "tonal", "title": "癫影签到状态", "text": summary},
+                "component": "div",
+                "props": {"class": "signin-ui"},
+                "content": [hero, stats_row, config_card, history_card],
             },
-            self._build_table(
-                ["项目", "内容"],
-                [
-                    ("最近执行时间", latest.get("time") or "—"),
-                    ("最近结果", _STATUS_LABELS.get(status, "尚无记录")),
-                    ("结果说明", latest.get("message") or "—"),
-                    ("本次积分变动", self._display_points(latest)),
-                    ("当前积分余额", str(latest.get("balance")) if latest.get("balance") is not None else "—"),
-                    ("连续签到天数", str(latest.get("streak")) if latest.get("streak") is not None else "—"),
-                    ("定时计划", self._cron or "未配置"),
-                    ("代理设置", "使用 MoviePilot 系统代理" if self._use_proxy else "不使用代理（直连）"),
-                ],
-            ),
-            {"component": "h3", "props": {"class": "text-subtitle-1 mt-4"}, "text": "近期执行记录"},
-            self._build_table(
-                ["执行时间", "结果", "说明", "积分", "余额"],
-                [
-                    (
-                        str(item.get("time") or ""),
-                        _STATUS_LABELS.get(str(item.get("status") or ""), str(item.get("status") or "")),
-                        str(item.get("message") or ""),
-                        self._display_points(item),
-                        str(item.get("balance")) if item.get("balance") is not None else "—",
-                    )
-                    for item in history[:HISTORY_LIMIT]
-                ],
-            ),
         ]
 
     @staticmethod
     def _display_points(item: Dict[str, Any]) -> str:
         """仅在实际执行签到的记录中显示本次积分变动。"""
-        if item.get("status") == "signed" and item.get("points") is not None:
-            return str(item.get("points"))
+        points = item.get("points")
+        if (
+            item.get("status") == "signed"
+            and isinstance(points, int)
+            and not isinstance(points, bool)
+        ):
+            return Dian115Signin._format_delta(points)
         return "—"
+
+    @staticmethod
+    def _format_delta(value: Optional[int]) -> str:
+        """把积分变动格式化为带正负号的文本。"""
+        if value is None:
+            return "—"
+        return f"+{value}" if value > 0 else str(value)
+
+    @staticmethod
+    def _mask_account(account: str) -> str:
+        """对页面展示的登录账号做脱敏处理。"""
+        text = (account or "").strip()
+        if not text:
+            return "未配置"
+        name, separator, domain = text.partition("@")
+        if separator:
+            visible = name[:2] if len(name) > 2 else name[:1]
+            return f"{visible}***@{domain}"
+        return f"{text[:2]}***" if len(text) > 2 else f"{text}***"
 
     def stop_service(self) -> None:
         """停止插件并取消尚未执行的一次性任务。"""
