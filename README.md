@@ -16,22 +16,10 @@
 - 支持五段 Cron 定时、保存配置后立即执行一次、执行结果通知。
 - 插件详情页展示最近一次结果和最近 30 条执行记录；不记录账号密码。
 
-## 实测结论
+## 验证情况
 
-2026-12-30 使用提供的账号通过本机 Clash 代理（`http://127.0.0.1:7890`）实际验证：
-
-1. `GET /login` → 读取前端 chunk → 发现 `login` action id。
-2. `POST /login`（Next-Action，密码 base64 传输）首次可能返回 `428`，用响应下发的新 `hdh_sa_token` 重试后登录成功并拿到 `bindSecret` 与 `token` 等 Cookie。
-3. 登录后 `GET /` → 从 `app/(app)/layout-*.js` 发现 `checkIn` action id。
-4. `POST /`（`Next-Action: <checkIn id>`，请求体 `[false]`）调用签到。
-
-HAR 中当日首次签到成功返回“签到成功，获得 5 积分”；当天再次调用返回外层 `error`：
-
-```json
-{"success":false,"message":"签到失败","description":"你已经签到过了，明天再来吧","code":"400"}
-```
-
-插件将这种情况识别为“今日已签到”（正常结果），不会当成失败；只有站点返回其它错误时才标记失败。
+- 已验证登录、正常签到及重复签到识别。
+- 当日首次签到可获得积分；重复签到提示“你已经签到过了，明天再来吧”，插件识别为“今日已签到”，不算失败。
 
 ## 配置项
 
@@ -72,7 +60,7 @@ MoviePilot-Plugins-re0/
 1. **本地插件仓库（推荐）**：把本目录放到 MoviePilot 能访问的位置，在 MoviePilot 系统设置中将该目录加入 `PLUGIN_LOCAL_REPO_PATHS`，然后到插件市场刷新/搜索 `Re0Signin` 或“RE0 每日签到”并安装。安装后源码会被复制到 MoviePilot 的 `app/plugins/re0signin/`。
 2. **手工复制**：把 `plugins.v3/re0signin/` 整个目录复制到 MoviePilot 的 `app/plugins/re0signin/`，重启 MoviePilot（或使用插件重载）。
 
-启用后填写账号、密码，按需打开“使用 MoviePilot 代理”并保存；可先打开“保存后立即执行一次”验证。之后每天按 Cron 自动签到。由于验证当天账号已经签到，手动执行会显示“今日已签到”，这是预期结果。
+启用后填写账号、密码，按需打开“使用 MoviePilot 代理”并保存；可先打开“保存后立即执行一次”验证。之后每天按 Cron 自动签到。如果当天已经签到，手动执行会显示“今日已签到”，这是正常结果。
 
 ## 开发与测试
 
