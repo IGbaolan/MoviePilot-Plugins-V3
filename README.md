@@ -103,4 +103,6 @@ python -m unittest tests.test_core.LiveTests -v
 
 ## License
 
-本项目采用 [MIT License](LICENSE) 开源。
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE) 授权，版权方为 `IGbaolan`。
+
+MITNC 的 `NC` 指 **No Capture**（并非禁止商用），允许商用、修改与再分发，仅排除实施不对称 AI 研究限制或 VIP 门控的特定主体。协议原文来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
