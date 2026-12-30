@@ -1,0 +1,16 @@
+{
+  "Re0Signin": {
+    "name": "RE0 每日签到",
+    "description": "自动登录 RE0（re0.me）完成每日签到，支持代理、定时计划、立即执行与结果通知。",
+    "labels": "签到,自动任务,RE0",
+    "version": "1.1.0",
+    "icon": "https://re0.me/android-chrome-192x192.png",
+    "author": "IGbaolan",
+    "level": 1,
+    "system_version": ">=3.0.0",
+    "history": {
+      "v1.1.0": "代理改为“使用 MoviePilot 代理”开关：开启时读取 MoviePilot 系统设置中的全局代理，关闭时直连；移除插件内单独的代理地址配置。",
+      "v1.0.0": "初始版本：支持 RE0 账号密码登录、每日普通签到、代理、Cron 定时、结果通知与最近 30 条记录。"
+    }
+  }
+}
